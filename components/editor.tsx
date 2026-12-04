@@ -17,7 +17,7 @@
  *   "use client": editör tarayıcıda çalışır (tıklama, yazma, sürükleme).
  *   Menüler Türkçe olsun diye "tr" dil paketini veriyoruz.
  */
-"use client";
+"use client"; 
 
 import type { Block, PartialBlock } from "@blocknote/core";
 import { tr } from "@blocknote/core/locales";
