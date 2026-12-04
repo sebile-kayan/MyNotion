@@ -1,3 +1,17 @@
+/**
+ * DOSYA: Giriş, kayıt ve çıkış işlemleri
+ *
+ * NE İŞE YARAR:
+ *   Formdaki düğmelere basınca yapılacak asıl işler burada. Bu kodlar
+ *   sunucuda çalışır (şifre gibi bilgiler tarayıcıda dolaşmaz).
+ *     login()   -> e-posta ve şifreyle giriş yapar.
+ *     signup()  -> yeni hesap açar (şifre en az 8 karakter kontrolü dahil).
+ *     signOut() -> çıkış yapar ve /login sayfasına döner.
+ *
+ * NOT:
+ *   Aşağıdaki "use server" satırı, "bu dosyadaki fonksiyonlar sunucuda
+ *   çalışsın" demektir. Silme.
+ */
 "use server";
 
 import { redirect } from "next/navigation";

@@ -1,3 +1,13 @@
+/**
+ * DOSYA: /login sayfası
+ *
+ * NE İŞE YARAR:
+ *   Tarayıcıda /login adresi açılınca gösterilen sayfa.
+ *   Sadece formu (login-form.tsx) sayfanın ortasına koyar.
+ *
+ * NOT:
+ *   Next.js'te klasör adı = adres. app/login/page.tsx -> /login
+ */
 import { LoginForm } from "./login-form";
 
 export default function LoginPage() {

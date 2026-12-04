@@ -1,3 +1,16 @@
+/**
+ * DOSYA: Giriş / Kayıt formu (ekranda gördüğün kutular ve düğmeler)
+ *
+ * NE İŞE YARAR:
+ *   E-posta, şifre ve (kayıtta) ad kutularını çizer. Alttaki bağlantıyla
+ *   "Giriş yap" ve "Kayıt ol" modları arasında geçilir. Hata ya da bilgi
+ *   mesajları da burada gösterilir.
+ *   Düğmeye basınca asıl işi actions.ts'teki login() / signup() yapar.
+ *
+ * NOT:
+ *   Aşağıdaki "use client" satırı, "bu dosya tarayıcıda çalışsın" demektir
+ *   (çünkü tıklamalara tepki veriyor). Silme.
+ */
 "use client";
 
 import { useActionState, useState } from "react";

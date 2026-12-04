@@ -1,3 +1,17 @@
+/**
+ * DOSYA: Ana sayfa (/)
+ *  app = localhost:3000
+ *  app/page.tsx= localhost:3000/  ANLAMINA GELİYOR
+ * NE İŞE YARAR:
+ *   Giriş yapan kişinin gördüğü ilk sayfa. Şu an "Merhaba, adın" yazar ve
+ *   bir "Çıkış yap" düğmesi gösterir. İleride sayfa listesi ve editör
+ *   buraya ya da buradan açılan sayfalara gelecek.
+ *
+ * NOT:
+ *   Giriş yapmamış biri bu sayfayı göremez, proxy.ts onu /login'e yollar.
+ *   "Greeting" ayrı bir parça, çünkü kullanıcıya özel veri çeker ve bu
+ *   yüzden sayfanın geri kalanından sonra yüklenir (Suspense).
+ */
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";

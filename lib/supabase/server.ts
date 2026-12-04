@@ -1,3 +1,18 @@
+/**
+ * DOSYA: Sunucudan Supabase'e bağlanma
+ *
+ * NE İŞE YARAR:
+ *   Sayfa daha ekrana gelmeden, sunucuda hazırlanırken veritabanından veri
+ *   okumak için kullanılır. "Giriş yapan kim?" sorusunu da buradan sorarız.
+ *
+ * NEDEN AYRI BİR DOSYA:
+ *   Giriş bilgisi tarayıcının "çerez" denen küçük bir kutusunda durur.
+ *   Sunucu bu kutuyu okuyup kullanıcıyı tanıyabilsin diye çerez okuma/yazma
+ *   ayarı burada yapılır.
+ *
+ * NE ZAMAN KULLANILIR:
+ *   Sayfalarda (page.tsx) ve giriş/çıkış işlemlerinde (actions.ts).
+ */
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 

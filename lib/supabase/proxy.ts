@@ -1,3 +1,17 @@
+/**
+ * DOSYA: Kapıdaki görevli (oturum kontrolü)
+ *
+ * NE İŞE YARAR:
+ *   Biri bir sayfayı açmak istediğinde, sayfa gösterilmeden önce şunu sorar:
+ *   "Bu kişi giriş yapmış mı?"
+ *     - Giriş yapmamışsa  -> /login sayfasına gönderir.
+ *     - Giriş yapmışsa ve /login'e gitmek istiyorsa -> ana sayfaya gönderir.
+ *   Ayrıca giriş oturumunun süresi dolmadan yeniler, böylece sürekli
+ *   tekrar giriş yapman gerekmez.
+ *
+ * KİM ÇAĞIRIR:
+ *   Projenin ana klasöründeki proxy.ts, her istekte bu dosyayı çalıştırır.
+ */
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
