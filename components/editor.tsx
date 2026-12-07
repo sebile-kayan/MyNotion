@@ -31,9 +31,15 @@ import "@blocknote/mantine/style.css";
 type EditorProps = {
   initialContent?: PartialBlock[];
   onChange?: (blocks: Block[]) => void;
+  // true ise sadece okunur: yazılamaz, menüler çıkmaz (görüntüleyiciler için).
+  readOnly?: boolean;
 };
 
-export default function Editor({ initialContent, onChange }: EditorProps) {
+export default function Editor({
+  initialContent,
+  onChange,
+  readOnly = false,
+}: EditorProps) {
   const editor = useCreateBlockNote({
     dictionary: tr,
     initialContent,
@@ -42,6 +48,7 @@ export default function Editor({ initialContent, onChange }: EditorProps) {
   return (
     <BlockNoteView
       editor={editor}
+      editable={!readOnly}
       onChange={() => onChange?.(editor.document)}
     />
   );

@@ -13,6 +13,7 @@
  */
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 
@@ -29,5 +30,7 @@ export async function createPage() {
     throw new Error("Sayfa oluşturulamadı: " + (error?.message ?? "bilinmeyen hata"));
   }
 
+  // Soldaki menüde yeni sayfa hemen görünsün diye önbelleği tazele.
+  revalidatePath("/", "layout");
   redirect(`/p/${data.id}`);
 }

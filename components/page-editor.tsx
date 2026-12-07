@@ -30,10 +30,12 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import type { Block, PartialBlock } from "@blocknote/core";
 import Editor from "./editor-loader";
 import IconPicker from "./icon-picker";
 import CoverPicker from "./cover-picker";
+import ShareDialog from "./share-dialog";
 import { coverBackground } from "@/lib/covers";
 import { createClient } from "@/lib/supabase/client";
 
@@ -43,6 +45,7 @@ type PageData = {
   icon: string | null;
   cover_url: string | null;
   content: PartialBlock[] | null;
+  is_public: boolean;
 };
 
 type SaveStatus = "saved" | "saving" | "error";
@@ -57,7 +60,20 @@ type Changes = {
   cover_url?: string | null;
 };
 
-export default function PageEditor({ page }: { page: PageData }) {
+export type PageRole = "owner" | "editor" | "viewer";
+
+export default function PageEditor({
+  page,
+  role,
+  isCreator,
+}: {
+  page: PageData;
+  role: PageRole;
+  isCreator: boolean;
+}) {
+  const router = useRouter();
+  // Görüntüleyici hiçbir şeyi değiştiremez.
+  const readOnly = role === "viewer";
   const [title, setTitle] = useState(page.title);
   const [icon, setIcon] = useState(page.icon);
   const [cover, setCover] = useState(page.cover_url);
@@ -89,10 +105,13 @@ export default function PageEditor({ page }: { page: PageData }) {
       // Başarısız olursa değişiklikleri geri koy ki bir sonraki sefer yeniden denensin.
       pending.current = { ...changes, ...pending.current };
       setStatus("error");
-    } else if (Object.keys(pending.current).length === 0) {
-      setStatus("saved");
+    } else {
+      if (Object.keys(pending.current).length === 0) setStatus("saved");
+      // Başlık ya da simge değiştiyse soldaki menü de güncellensin.
+      // (İçerik değişince yenilemiyoruz, gereksiz olur.)
+      if ("title" in changes || "icon" in changes) router.refresh();
     }
-  }, [supabase, page.id]);
+  }, [supabase, page.id, router]);
 
   // Yeni bir değişikliği biriktir ve kaydetmeyi 1 saniye sonraya ertele.
   const schedule = useCallback(
@@ -136,7 +155,14 @@ export default function PageEditor({ page }: { page: PageData }) {
   return (
     <div>
       {/* Durum yazısı: ekranın sağ üstünde sabit durur. */}
-      <div className="fixed top-3 right-4 z-30 rounded-md bg-white/80 px-2 py-0.5 dark:bg-zinc-950/80">
+      <div className="fixed top-3 right-4 z-30 flex items-center gap-3 rounded-md bg-white/80 px-2 py-0.5 dark:bg-zinc-950/80">
+        {role === "owner" && (
+          <ShareDialog
+            pageId={page.id}
+            initialPublic={page.is_public}
+            isCreator={isCreator}
+          />
+        )}
         <span
           className={
             status === "error"
@@ -144,7 +170,7 @@ export default function PageEditor({ page }: { page: PageData }) {
               : "text-sm text-zinc-500"
           }
         >
-          {statusText}
+          {readOnly ? "Sadece okuma" : statusText}
         </span>
       </div>
 
@@ -154,21 +180,23 @@ export default function PageEditor({ page }: { page: PageData }) {
           className="relative h-48 w-full sm:h-64"
           style={{ background: coverCss }}
         >
-          <div className="absolute inset-x-0 bottom-3">
-            <div className="mx-auto flex w-full max-w-3xl justify-end px-6">
-              <CoverPicker
-                value={cover}
-                onChange={onCoverChange}
-                align="right"
-              />
+          {!readOnly && (
+            <div className="absolute inset-x-0 bottom-3">
+              <div className="mx-auto flex w-full max-w-3xl justify-end px-6">
+                <CoverPicker
+                  value={cover}
+                  onChange={onCoverChange}
+                  align="right"
+                />
+              </div>
             </div>
-          </div>
+          )}
         </div>
       )}
 
       {/* Yazı sütunu: ortada ve dar. */}
       <div className="mx-auto w-full max-w-3xl px-6 pb-24">
-        {!coverCss && (
+        {!coverCss && !readOnly && (
           <div className="mt-2 mb-2">
             <CoverPicker value={cover} onChange={onCoverChange} />
           </div>
@@ -176,17 +204,22 @@ export default function PageEditor({ page }: { page: PageData }) {
 
         {/* Kapak varsa simge yukarı kayar ve kapağın üstüne taşar (z-10: kapağın önünde). */}
         <div className={coverCss ? "relative z-10 -mt-10" : ""}>
-          <IconPicker
-            value={icon}
-            onChange={(next) => {
-              setIcon(next);
-              schedule({ icon: next });
-            }}
-          />
+          {readOnly ? (
+            icon && <div className="mb-2 p-1 text-7xl leading-none">{icon}</div>
+          ) : (
+            <IconPicker
+              value={icon}
+              onChange={(next) => {
+                setIcon(next);
+                schedule({ icon: next });
+              }}
+            />
+          )}
         </div>
 
         <input
           value={title}
+          readOnly={readOnly}
           onChange={(e) => {
             setTitle(e.target.value);
             schedule({ title: e.target.value });
@@ -200,6 +233,7 @@ export default function PageEditor({ page }: { page: PageData }) {
           initialContent={
             page.content && page.content.length > 0 ? page.content : undefined
           }
+          readOnly={readOnly}
           onChange={(blocks) => schedule({ content: blocks })}
         />
       </div>

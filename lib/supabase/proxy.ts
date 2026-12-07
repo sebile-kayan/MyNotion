@@ -4,7 +4,8 @@
  * NE İŞE YARAR:
  *   Biri bir sayfayı açmak istediğinde, sayfa gösterilmeden önce şunu sorar:
  *   "Bu kişi giriş yapmış mı?"
- *     - Giriş yapmamışsa  -> /login sayfasına gönderir.
+ *     - Giriş yapmamışsa  -> /login sayfasına gönderir
+ *       (tek istisna: /p/... sayfaları, herkese açık linkler için).
  *     - Giriş yapmışsa ve /login'e gitmek istiyorsa -> ana sayfaya gönderir.
  *   Ayrıca giriş oturumunun süresi dolmadan yeniler, böylece sürekli
  *   tekrar giriş yapman gerekmez.
@@ -47,8 +48,11 @@ export async function updateSession(request: NextRequest) {
 
   const path = request.nextUrl.pathname;
   const isLoginPage = path.startsWith("/login");
+  // Sayfa adresleri (/p/...) giriş yapmamışlara da açık: herkese açık
+  // sayfaların linki girişsiz görülebilsin. Erişimi veritabanı kuralları (RLS) denetler.
+  const isPageRoute = path.startsWith("/p/");
 
-  if (!user && !isLoginPage) {
+  if (!user && !isLoginPage && !isPageRoute) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     return NextResponse.redirect(url);
