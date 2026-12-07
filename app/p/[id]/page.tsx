@@ -32,7 +32,7 @@ async function PageContent({ params }: { params: Promise<{ id: string }> }) {
   const supabase = await createClient();
   const { data: page } = await supabase
     .from("pages")
-    .select("id, title, icon, content")
+    .select("id, title, icon, cover_url, content")
     .eq("id", id)
     .maybeSingle();
 
@@ -43,14 +43,17 @@ async function PageContent({ params }: { params: Promise<{ id: string }> }) {
 
 export default function Page(props: PageProps<"/p/[id]">) {
   return (
-    <main className="mx-auto w-full max-w-3xl flex-1 p-6">
-      <Link
-        href="/"
-        className="mb-6 inline-block text-sm text-zinc-500 hover:underline"
+    // Kenar boşluğu yok: kapak ekranın kenarından kenarına yayılabilsin diye.
+    // Yazı alanının genişliğini ve kenar boşluklarını page-editor.tsx belirler.
+    <main className="w-full flex-1">
+      <div className="px-6 py-3">
+        <Link href="/" className="text-sm text-zinc-500 hover:underline">
+          ← Ana sayfa
+        </Link>
+      </div>
+      <Suspense
+        fallback={<p className="px-6 text-zinc-400">Sayfa yükleniyor...</p>}
       >
-        ← Ana sayfa
-      </Link>
-      <Suspense fallback={<p className="text-zinc-400">Sayfa yükleniyor...</p>}>
         <PageContent params={props.params} />
       </Suspense>
     </main>

@@ -64,7 +64,7 @@ export default function IconPicker({ value, onChange }: IconPickerProps) {
         aria-label="Sayfa simgesi"
         className={
           value
-            ? "rounded-md p-1 text-6xl leading-none hover:bg-zinc-100 dark:hover:bg-zinc-900"
+            ? "rounded-md p-1 text-7xl leading-none hover:bg-zinc-100/60 dark:hover:bg-zinc-900/60"
             : "rounded-md px-2 py-1 text-sm text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-900"
         }
       >
