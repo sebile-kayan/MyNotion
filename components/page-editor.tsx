@@ -2,7 +2,7 @@
  * DOSYA: Sayfa editörü (başlık + not alanı + otomatik kaydetme)
  *
  * NE İŞE YARAR:
- *   Bir notun başlığını ve içeriğini ekranda gösterir. Sen yazdıkça
+ *   Bir notun simgesini, başlığını ve içeriğini ekranda gösterir. Sen yazdıkça
  *   değişiklikleri biriktirir, yazmayı bıraktıktan yaklaşık 1 saniye sonra
  *   veritabanına (pages tablosu) kaydeder. Sağ üstte durum yazar:
  *   "Kaydediliyor...", "Kaydedildi" ya da "Kaydedilemedi".
@@ -25,6 +25,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Block, PartialBlock } from "@blocknote/core";
 import Editor from "./editor-loader";
+import IconPicker from "./icon-picker";
 import { createClient } from "@/lib/supabase/client";
 
 type PageData = {
@@ -39,10 +40,11 @@ type SaveStatus = "saved" | "saving" | "error";
 // Yazmayı bıraktıktan kaç milisaniye sonra kaydedilsin.
 const SAVE_DELAY = 1000;
 
-type Changes = { title?: string; content?: Block[] };
+type Changes = { title?: string; content?: Block[]; icon?: string | null };
 
 export default function PageEditor({ page }: { page: PageData }) {
   const [title, setTitle] = useState(page.title);
+  const [icon, setIcon] = useState(page.icon);
   const [status, setStatus] = useState<SaveStatus>("saved");
   const [supabase] = useState(() => createClient());
 
@@ -121,6 +123,14 @@ export default function PageEditor({ page }: { page: PageData }) {
           {statusText}
         </span>
       </div>
+
+      <IconPicker
+        value={icon}
+        onChange={(next) => {
+          setIcon(next);
+          schedule({ icon: next });
+        }}
+      />
 
       <input
         value={title}
