@@ -32,6 +32,9 @@ export type PageNode = {
   role: "owner" | "editor" | "viewer";
   isCreator: boolean; // sayfayı ilk oluşturan ben miyim
   isMember: boolean; // doğrudan üye olarak eklenmişim (listemden kaldırabilirim)
+  // Sayfanın bir üst sayfası var ama o sayfaya benim erişimim yok. Bu yüzden
+  // menüde en üstte görünür; üst sayfasının sahipleri bu sayfada da yetkilidir.
+  hiddenParent: boolean;
   children: PageNode[];
 };
 
@@ -47,6 +50,7 @@ export function buildTree(rows: MyPageRow[], myId: string) {
       role: r.role,
       isCreator: r.owner_id === myId,
       isMember: r.is_member,
+      hiddenParent: false,
       children: [],
     });
   }
@@ -58,8 +62,13 @@ export function buildTree(rows: MyPageRow[], myId: string) {
   for (const r of rows) {
     const node = nodes.get(r.id)!;
     const parent = r.parent_id ? nodes.get(r.parent_id) : undefined;
-    if (parent) parent.children.push(node);
-    else if (node.isCreator) mine.push(node);
+    if (parent) {
+      parent.children.push(node);
+      continue;
+    }
+    // Üst sayfası var ama listemde yok: erişimim olmayan bir sayfanın altında.
+    if (r.parent_id) node.hiddenParent = true;
+    if (node.isCreator) mine.push(node);
     else shared.push(node);
   }
 

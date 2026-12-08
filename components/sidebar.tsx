@@ -7,6 +7,7 @@
  *     - BENİM SAYFALARIM: kendi oluşturduğun sayfalar (en son değişen üstte)
  *     - BENİMLE PAYLAŞILANLAR: başkalarının sana eklediği sayfalar, yanında rolün
  *     Sayfalar iç içe (ağaç) gösterilir: bir sayfanın altındaki sayfalar okla açılır. Ağacı lib/page-tree.ts hazırlar.
+ *     Sayfaları sürükleyip taşımak için listeler move-provider.tsx içine sarılır.
  *     - "Çıkış yap"
  *   Her satırın "⋯" menüsü (sil / listemden kaldır) sidebar-item.tsx'te.
  *   Giriş yapmamış biri (ör. herkese açık linke bakan) için hiçbir şey çizmez.
@@ -23,6 +24,8 @@ import { signOut } from "@/app/login/actions";
 import { createPage } from "@/app/actions";
 import SidebarShell from "./sidebar-shell";
 import SidebarItem from "./sidebar-item";
+import MoveProvider, { type FlatPage } from "./move-provider";
+import RootDropHeading from "./sidebar-root-drop";
 import { buildTree, type MyPageRow } from "@/lib/page-tree";
 
 const ROLE_LABELS: Record<string, string> = {
@@ -50,7 +53,17 @@ export default async function Sidebar() {
     supabase.rpc("get_my_pages"),
   ]);
 
-  const { mine, shared } = buildTree((rows ?? []) as MyPageRow[], user.id);
+  const pageRows = (rows ?? []) as MyPageRow[];
+  const { mine, shared } = buildTree(pageRows, user.id);
+
+  // Taşıma işlemi için düz liste (hedef seçerken ve geçerlilik denetlerken lazım).
+  const flatPages: FlatPage[] = pageRows.map((r) => ({
+    id: r.id,
+    parentId: r.parent_id,
+    title: r.title,
+    icon: r.icon,
+    role: r.role,
+  }));
 
   return (
     <SidebarShell>
@@ -71,11 +84,10 @@ export default async function Sidebar() {
           </button>
         </form>
 
+        <MoveProvider pages={flatPages}>
         <nav className="flex flex-col gap-4">
           <section>
-            <h2 className="mb-1 px-2 text-xs font-semibold tracking-wide text-zinc-500 uppercase">
-              Benim sayfalarım
-            </h2>
+            <RootDropHeading>Benim sayfalarım</RootDropHeading>
             {mine.length > 0 ? (
               <ul className="flex flex-col">
                 {mine.map((n) => (
@@ -109,6 +121,7 @@ export default async function Sidebar() {
             )}
           </section>
         </nav>
+        </MoveProvider>
 
         <form action={signOut} className="mt-auto">
           <button

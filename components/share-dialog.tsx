@@ -6,8 +6,10 @@
  *     1) Kişi ekle: e-postayı yaz, rolü seç (Görüntüleyebilir / Düzenleyebilir
  *        / Sahip), "Ekle"ye bas.
  *     2) Üye listesi: kimler erişebiliyor. Rolü değiştirebilir ya da kişiyi
- *        kaldırabilirsin. Üst sayfadan gelenler "(üst sayfadan)" yazar ve
- *        burada değiştirilemez (üst sayfanın Paylaş penceresinden yapılır). Sayfayı ilk oluşturan "Kurucu" olarak en üstte durur,
+ *        kaldırabilirsin. Üst sayfadan gelenler "üst sayfadan: <ad>" yazar
+ *        ve burada değiştirilemez (üst sayfanın Paylaş penceresinden yapılır).
+ *        Erişimin geldiği üst sayfaya senin erişimin yoksa adı gösterilmez,
+ *        "erişimin olmayan bir üst sayfadan" yazar. Sayfayı ilk oluşturan "Kurucu" olarak en üstte durur,
  *        değiştirilemez ve kaldırılamaz.
  *     3) Herkese açık link: açarsan linki bilen herkes (giriş yapmadan da)
  *        sayfayı SADECE OKUYABİLİR.
@@ -24,6 +26,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
@@ -36,6 +39,11 @@ type Member = {
   display_name: string | null;
   // true: kişi bu sayfaya değil, bir üst sayfaya eklenmiş (değişiklik orada yapılır).
   inherited: boolean;
+  // Üstten gelen kişi için: erişimin geldiği üst sayfa. Sayfa bana görünmüyorsa
+  // numarası ve başlığı boş gelir, source_hidden true olur.
+  source_id: string | null;
+  source_title: string | null;
+  source_hidden: boolean;
 };
 
 const ROLE_LABELS: Record<Role, string> = {
@@ -278,10 +286,26 @@ export default function ShareDialog({
                   )}
                 </div>
                 {m.inherited ? (
-                  <span className="text-right text-xs text-zinc-500">
+                  <span className="max-w-44 text-right text-xs text-zinc-500">
                     {ROLE_LABELS[m.role as Role]}
                     <br />
-                    (üst sayfadan)
+                    {m.source_id ? (
+                      // Erişimin geldiği üst sayfa bana görünüyorsa adı ve bağlantısı.
+                      <>
+                        üst sayfadan:{" "}
+                        <Link
+                          href={`/p/${m.source_id}`}
+                          className="underline hover:text-zinc-700 dark:hover:text-zinc-300"
+                        >
+                          {m.source_title || "Başlıksız"}
+                        </Link>
+                      </>
+                    ) : m.source_hidden ? (
+                      // Görmediğim bir üst sayfa: adını göstermiyoruz.
+                      "erişimin olmayan bir üst sayfadan"
+                    ) : (
+                      "üst sayfadan"
+                    )}
                   </span>
                 ) : m.role === "creator" ? (
                   <span className="text-xs text-zinc-500">Kurucu</span>

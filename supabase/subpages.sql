@@ -126,7 +126,7 @@ create policy "pages_insert" on public.pages
 
 create or replace function public.pages_before_update()
 returns trigger
-language plpgsql set search_path = ''
+language plpgsql security definer set search_path = ''
 as $$
 begin
   new.updated_at = now();
