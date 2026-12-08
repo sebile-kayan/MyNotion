@@ -11,19 +11,32 @@
  */
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
+
+// Ekran geniş mi (768px ve üstü)? Tarayıcıdan okunur, boyut değişince güncellenir.
+const WIDE = "(min-width: 768px)";
+function subscribeWide(callback: () => void) {
+  const mq = window.matchMedia(WIDE);
+  mq.addEventListener("change", callback);
+  return () => mq.removeEventListener("change", callback);
+}
 
 export default function SidebarShell({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const [open, setOpen] = useState(true);
+  const isWide = useSyncExternalStore(
+    subscribeWide,
+    () => window.matchMedia(WIDE).matches,
+    () => true // sunucuda geniş say
+  );
 
-  // Dar ekranda menü kapalı başlasın.
-  useEffect(() => {
-    if (window.innerWidth < 768) setOpen(false);
-  }, []);
+  // Kullanıcı düğmeye basana kadar ekran genişliğine göre karar verilir:
+  // geniş ekranda açık, dar ekranda kapalı.
+  const [chosen, setChosen] = useState<boolean | null>(null);
+  const open = chosen ?? isWide;
+  const setOpen = (value: boolean) => setChosen(value);
 
   if (!open) {
     return (

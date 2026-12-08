@@ -49,10 +49,13 @@ export default function SidebarItem({ node, userId, hint, depth = 0 }: Props) {
   const row = useRef<HTMLDivElement>(null);
   const [supabase] = useState(() => createClient());
 
-  // Açık sayfa bu satırın altındaysa satır kendiliğinden açılsın.
-  useEffect(() => {
+  // Açık sayfa bu satırın altına girdiyse satır kendiliğinden açılsın.
+  // (Efekt yerine, değişimi çizim sırasında yakalıyoruz: React'in önerdiği yol.)
+  const [wasInside, setWasInside] = useState(hasActiveInside);
+  if (hasActiveInside !== wasInside) {
+    setWasInside(hasActiveInside);
     if (hasActiveInside) setExpanded(true);
-  }, [hasActiveInside]);
+  }
 
   // Menü açıkken dışına tıklayınca ya da Esc'ye basınca kapat.
   useEffect(() => {

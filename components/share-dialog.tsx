@@ -78,11 +78,6 @@ export default function ShareDialog({
     setMembers((data ?? []) as Member[]);
   }, [supabase, pageId]);
 
-  // Panel açılınca listeyi yükle.
-  useEffect(() => {
-    if (open) void loadMembers();
-  }, [open, loadMembers]);
-
   // Panel açıkken: dışına tıklayınca ya da Esc'ye basınca kapat.
   useEffect(() => {
     if (!open) return;
@@ -219,7 +214,11 @@ export default function ShareDialog({
     <div ref={box} className="relative inline-block">
       <button
         type="button"
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => {
+          // Panel açılırken güncel listeyi yükle.
+          if (!open) void loadMembers();
+          setOpen((o) => !o);
+        }}
         className="rounded-md bg-zinc-900 px-3 py-1 text-sm text-white hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
       >
         Paylaş
