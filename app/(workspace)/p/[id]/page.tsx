@@ -14,7 +14,8 @@
  *   - Numara geçersizse ya da sayfa yoksa 404 (bulunamadı) gösterilir.
  *     Giriş yapmamış biri için sayfa görünmüyorsa giriş sayfasına yollanır.
  *   - Bakan kişinin rolü burada belirlenir (owner / editor / viewer) ve
- *     editöre verilir: görüntüleyici sadece okuyabilir.
+ *     editöre verilir: görüntüleyici sadece okuyabilir. Rol, üst sayfalardan  da miras alınır (veritabanındaki page_role fonksiyonu hesaplar).
+ *   - Üstte yol göstergesi var (Ana sayfa › Üst sayfa › ...).
  */
 import { Suspense } from "react";
 import Link from "next/link";
@@ -49,21 +50,13 @@ async function PageContent({ params }: { params: Promise<{ id: string }> }) {
     notFound();
   }
 
-  // Rolü belirle: kurucu > üyelik rolü > (herkese açık sayfa) görüntüleyici.
-  // Giriş yapmamış kişi page_members'a sorgu atamaz, o yüzden atlıyoruz.
+  // Rolü veritabanına sor: bu sayfada ya da üst sayfalarında bana verilen en
+  // yüksek rol (kurucu = owner). Hiçbiri yoksa (herkese açık sayfa) görüntüleyici.
+  // Giriş yapmamış kişi için sormuyoruz.
   let role: PageRole = "viewer";
   if (user) {
-    if (page.owner_id === user.id) {
-      role = "owner";
-    } else {
-      const { data: member } = await supabase
-        .from("page_members")
-        .select("role")
-        .eq("page_id", id)
-        .eq("user_id", user.id)
-        .maybeSingle();
-      if (member) role = member.role as PageRole;
-    }
+    const { data } = await supabase.rpc("page_role", { p_page_id: id });
+    if (data === "owner" || data === "editor" || data === "viewer") role = data;
   }
 
   const { owner_id: _ownerId, ...pageData } = page;
@@ -75,15 +68,61 @@ async function PageContent({ params }: { params: Promise<{ id: string }> }) {
   return <PageEditor page={pageData} role={role} isCreator={isCreator} />;
 }
 
+// Yol göstergesi: "← Ana sayfa › 📁 Proje › 📄 Plan". Sadece sayfanın üst
+// sayfalarını gösterir (ve sadece benim erişebildiklerimi). Giriş yapmamış
+// biri için sadece "Ana sayfa" bağlantısı kalır.
+async function Crumbs({ params }: { params: Promise<{ id: string }> }) {
+  await connection();
+
+  const { id } = await params;
+  const home = (
+    <Link href="/" className="hover:underline">
+      ← Ana sayfa
+    </Link>
+  );
+  if (!UUID.test(id)) return home;
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return home;
+
+  const { data } = await supabase.rpc("get_page_ancestors", {
+    p_page_id: id,
+  });
+  const ancestors = (data ?? []) as {
+    id: string;
+    title: string;
+    icon: string | null;
+  }[];
+
+  return (
+    <>
+      {home}
+      {ancestors.map((a) => (
+        <span key={a.id} className="flex items-center gap-2">
+          <span>›</span>
+          <Link href={`/p/${a.id}`} className="hover:underline">
+            {a.icon ?? "📄"} {a.title || "Başlıksız"}
+          </Link>
+        </span>
+      ))}
+    </>
+  );
+}
+
 export default function Page(props: PageProps<"/p/[id]">) {
   return (
     // Kenar boşluğu yok: kapak ekranın kenarından kenarına yayılabilsin diye.
     // Yazı alanının genişliğini ve kenar boşluklarını page-editor.tsx belirler.
     <main className="w-full flex-1">
-      <div className="px-6 py-3">
-        <Link href="/" className="text-sm text-zinc-500 hover:underline">
-          ← Ana sayfa
-        </Link>
+      <div className="flex flex-wrap items-center gap-2 px-6 py-3 pr-40 text-sm text-zinc-500">
+        <Suspense
+          fallback={<span className="text-zinc-400">← Ana sayfa</span>}
+        >
+          <Crumbs params={props.params} />
+        </Suspense>
       </div>
       <Suspense
         fallback={<p className="px-6 text-zinc-400">Sayfa yükleniyor...</p>}

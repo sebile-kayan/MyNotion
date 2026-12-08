@@ -6,7 +6,8 @@
  *     1) Kişi ekle: e-postayı yaz, rolü seç (Görüntüleyebilir / Düzenleyebilir
  *        / Sahip), "Ekle"ye bas.
  *     2) Üye listesi: kimler erişebiliyor. Rolü değiştirebilir ya da kişiyi
- *        kaldırabilirsin. Sayfayı ilk oluşturan "Kurucu" olarak en üstte durur,
+ *        kaldırabilirsin. Üst sayfadan gelenler "(üst sayfadan)" yazar ve
+ *        burada değiştirilemez (üst sayfanın Paylaş penceresinden yapılır). Sayfayı ilk oluşturan "Kurucu" olarak en üstte durur,
  *        değiştirilemez ve kaldırılamaz.
  *     3) Herkese açık link: açarsan linki bilen herkes (giriş yapmadan da)
  *        sayfayı SADECE OKUYABİLİR.
@@ -33,6 +34,8 @@ type Member = {
   role: Role | "creator";
   email: string | null;
   display_name: string | null;
+  // true: kişi bu sayfaya değil, bir üst sayfaya eklenmiş (değişiklik orada yapılır).
+  inherited: boolean;
 };
 
 const ROLE_LABELS: Record<Role, string> = {
@@ -275,7 +278,13 @@ export default function ShareDialog({
                     <p className="truncate text-xs text-zinc-500">{m.email}</p>
                   )}
                 </div>
-                {m.role === "creator" ? (
+                {m.inherited ? (
+                  <span className="text-right text-xs text-zinc-500">
+                    {ROLE_LABELS[m.role as Role]}
+                    <br />
+                    (üst sayfadan)
+                  </span>
+                ) : m.role === "creator" ? (
                   <span className="text-xs text-zinc-500">Kurucu</span>
                 ) : (
                   <>

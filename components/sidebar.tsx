@@ -6,6 +6,7 @@
  *     - "Merhaba, adın" ve "Yeni sayfa" düğmesi
  *     - BENİM SAYFALARIM: kendi oluşturduğun sayfalar (en son değişen üstte)
  *     - BENİMLE PAYLAŞILANLAR: başkalarının sana eklediği sayfalar, yanında rolün
+ *     Sayfalar iç içe (ağaç) gösterilir: bir sayfanın altındaki sayfalar okla açılır. Ağacı lib/page-tree.ts hazırlar.
  *     - "Çıkış yap"
  *   Her satırın "⋯" menüsü (sil / listemden kaldır) sidebar-item.tsx'te.
  *   Giriş yapmamış biri (ör. herkese açık linke bakan) için hiçbir şey çizmez.
@@ -22,14 +23,13 @@ import { signOut } from "@/app/login/actions";
 import { createPage } from "@/app/actions";
 import SidebarShell from "./sidebar-shell";
 import SidebarItem from "./sidebar-item";
+import { buildTree, type MyPageRow } from "@/lib/page-tree";
 
 const ROLE_LABELS: Record<string, string> = {
   owner: "Sahip",
   editor: "Düzenleyebilir",
   viewer: "Görüntüleyebilir",
 };
-
-type ListedPage = { id: string; title: string; icon: string | null };
 
 export default async function Sidebar() {
   await connection();
@@ -40,33 +40,17 @@ export default async function Sidebar() {
   } = await supabase.auth.getUser();
   if (!user) return null;
 
-  const [{ data: profile }, { data: mine }, { data: memberships }] =
-    await Promise.all([
-      supabase
-        .from("profiles")
-        .select("display_name")
-        .eq("id", user.id)
-        .maybeSingle(),
-      supabase
-        .from("pages")
-        .select("id, title, icon")
-        .eq("owner_id", user.id)
-        .order("updated_at", { ascending: false }),
-      // Bana eklenen sayfalar. pages(...) ile sayfa bilgisini birlikte alıyoruz.
-      supabase
-        .from("page_members")
-        .select("role, pages(id, title, icon)")
-        .eq("user_id", user.id),
-    ]);
+  const [{ data: profile }, { data: rows }] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("display_name")
+      .eq("id", user.id)
+      .maybeSingle(),
+    // Erişebildiğim tüm sayfalar (kendi sayfalarım + bana ya da üst sayfalarına paylaşılanlar), alt sayfalar dahil. Ağaca aşağıda çeviriyoruz.
+    supabase.rpc("get_my_pages"),
+  ]);
 
-  // Birleştirilen sayfa bazen tek nesne, bazen liste gelebilir: ikisini de karşıla.
-  const shared = (memberships ?? []).flatMap((m) => {
-    const p = (Array.isArray(m.pages) ? m.pages[0] : m.pages) as
-      | ListedPage
-      | null
-      | undefined;
-    return p ? [{ page: p, role: m.role as string }] : [];
-  });
+  const { mine, shared } = buildTree((rows ?? []) as MyPageRow[], user.id);
 
   return (
     <SidebarShell>
@@ -92,16 +76,10 @@ export default async function Sidebar() {
             <h2 className="mb-1 px-2 text-xs font-semibold tracking-wide text-zinc-500 uppercase">
               Benim sayfalarım
             </h2>
-            {mine && mine.length > 0 ? (
+            {mine.length > 0 ? (
               <ul className="flex flex-col">
-                {mine.map((p) => (
-                  <SidebarItem
-                    key={p.id}
-                    page={p}
-                    userId={user.id}
-                    canDelete
-                    canLeave={false}
-                  />
+                {mine.map((n) => (
+                  <SidebarItem key={n.id} node={n} userId={user.id} />
                 ))}
               </ul>
             ) : (
@@ -115,14 +93,12 @@ export default async function Sidebar() {
             </h2>
             {shared.length > 0 ? (
               <ul className="flex flex-col">
-                {shared.map(({ page, role }) => (
+                {shared.map((n) => (
                   <SidebarItem
-                    key={page.id}
-                    page={page}
-                    hint={ROLE_LABELS[role]}
+                    key={n.id}
+                    node={n}
                     userId={user.id}
-                    canDelete={role === "owner"}
-                    canLeave
+                    hint={ROLE_LABELS[n.role]}
                   />
                 ))}
               </ul>

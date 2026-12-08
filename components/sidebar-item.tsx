@@ -1,57 +1,64 @@
 /**
- * DOSYA: Menüdeki tek bir sayfa satırı ("⋯" işlemler menüsüyle)
+ * DOSYA: Menüdeki tek bir sayfa satırı (alt sayfalarıyla birlikte)
  *
  * NE İŞE YARAR:
- *   Soldaki menüde bir sayfanın satırını çizer. Üzerine gelince sağda "⋯"
- *   çıkar, tıklayınca işlemler açılır:
- *     - "Sayfayı sil"         -> sayfayı siler. Sadece kurucu ve "Sahip"
- *                                rolündeki kişilerde görünür. Başkasının sana
- *                                eklediği sayfada "(herkesten)" yazar, kendi
- *                                sayfanda yazmaz.
- *     - "Listemden kaldır"    -> sadece SENİN üyeliğini siler, sayfa diğerleri
- *                                için durur. Sayfanın kurucusunda yoktur
- *                                (kurucu önce kuruculuğu devretmeli ya da sayfayı silmeli).
- *   İkisi de onay sorar. Açık olan sayfayı silersen/bırakırsan ana sayfaya
- *   döner. Sonunda menü yenilenir.
- *
+ *   Soldaki menüde bir sayfanın satırını çizer ve altındaki sayfaları iç içe gösterir. Satırda:
+ *     ▸ / ▾   -> alt sayfaları aç/kapat (alt sayfası varsa çıkar).
+ *     +        -> bu sayfanın ALTINA yeni sayfa açar (üzerine gelince çıkar; sadece sayfayı düzenleyebilenlerde).
+ *     ⋯        -> işlemler menüsü (üzerine gelince çıkar):
+ *        "Sayfayı sil"        -> sayfayı ve altındaki sayfaları siler. Sadece kurucu ve "Sahip" rolündekilerde görünür. Başkasının sayfasında "(herkesten)" yazar.
+ *        "Listemden kaldır"   -> sadece SENİN üyeliğini siler, sayfa diğerleri için durur. Sadece sana doğrudan eklenmiş sayfalarda görünür (kurucuda yok).
+ *   Silmeden önce onay sorar. Açık olan sayfa silinirse ana sayfaya dönülür.
+ *   Sayfa silinince yüklediğin kapak resmi de Storage'dan silinir.
  * NOT:
- *   Asıl yetkiyi veritabanı kuralları (RLS) denetler; buradaki düğmeler sadece
- *   kullanıcıya neyin yapılabileceğini gösterir.
+ *   Asıl yetkiyi veritabanı kuralları (RLS) denetler; buradaki düğmeler sadece   kullanıcıya neyin yapılabileceğini gösterir.
  */
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { createSubpage } from "@/app/actions";
+import { storagePathFromUrl } from "@/lib/covers";
+import {
+  containsPage,
+  countDescendants,
+  type PageNode,
+} from "@/lib/page-tree";
 
 type Props = {
-  page: { id: string; title: string; icon: string | null };
-  hint?: string; // satırın sağındaki küçük yazı (rol)
+  node: PageNode;
   userId: string;
-  canDelete: boolean;
-  canLeave: boolean;
+  hint?: string; // satırın sağındaki küçük yazı (rol)
+  depth?: number; // kaç seviye içeride (girinti için)
 };
 
-export default function SidebarItem({
-  page,
-  hint,
-  userId,
-  canDelete,
-  canLeave,
-}: Props) {
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const box = useRef<HTMLLIElement>(null);
+export default function SidebarItem({ node, userId, hint, depth = 0 }: Props) {
   const router = useRouter();
   const pathname = usePathname();
+  const activeId = pathname.startsWith("/p/") ? pathname.slice(3) : null;
+  const active = activeId === node.id;
+  const hasChildren = node.children.length > 0;
+  const hasActiveInside = !!activeId && containsPage(node, activeId);
+
+  const [expanded, setExpanded] = useState(hasActiveInside);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [adding, startAdding] = useTransition();
+  const row = useRef<HTMLDivElement>(null);
   const [supabase] = useState(() => createClient());
+
+  // Açık sayfa bu satırın altındaysa satır kendiliğinden açılsın.
+  useEffect(() => {
+    if (hasActiveInside) setExpanded(true);
+  }, [hasActiveInside]);
 
   // Menü açıkken dışına tıklayınca ya da Esc'ye basınca kapat.
   useEffect(() => {
     if (!menuOpen) return;
     const onMouseDown = (e: MouseEvent) => {
-      if (box.current && !box.current.contains(e.target as Node)) {
+      if (row.current && !row.current.contains(e.target as Node)) {
         setMenuOpen(false);
       }
     };
@@ -66,40 +73,59 @@ export default function SidebarItem({
     };
   }, [menuOpen]);
 
-  // İşlem bitince: açık sayfa buysa ana sayfaya dön, menüyü yenile.
+  const canDelete = node.role === "owner";
+  const canLeave = node.isMember && !node.isCreator;
+  const canAdd = node.role !== "viewer";
+  const name = node.title || "Başlıksız";
+
+  // İşlem bitince: açık sayfa bu satırın içindeyse ana sayfaya dön, menüyü yenile.
   function done() {
     setMenuOpen(false);
-    if (pathname === `/p/${page.id}`) router.push("/");
+    if (hasActiveInside) router.push("/");
     router.refresh();
   }
 
   async function deletePage() {
+    const inner = countDescendants(node);
+    const scope = node.isCreator ? "" : "HERKESTEN ";
+    const extra = inner > 0 ? ` İçindeki ${inner} alt sayfa da silinecek.` : "";
     if (
       !window.confirm(
-        `"${page.title || "Başlıksız"}" sayfası ${
-          canLeave ? "HERKESTEN " : ""
-        }silinecek. Bu geri alınamaz. Devam edilsin mi?`
+        `"${name}" sayfası ${scope}silinecek.${extra} Bu geri alınamaz. Devam edilsin mi?`
       )
     )
       return;
     setError(null);
+
+    // Kapak yüklenmiş bir görselse, silmeden önce adresini al (sonra Storage'dan sileceğiz).
+    const { data: before } = await supabase
+      .from("pages")
+      .select("cover_url")
+      .eq("id", node.id)
+      .maybeSingle();
+
     // .select() ile silinen satırı geri alıyoruz: boş gelirse silinememiştir.
     const { data, error: err } = await supabase
       .from("pages")
       .delete()
-      .eq("id", page.id)
+      .eq("id", node.id)
       .select("id");
     if (err || !data || data.length === 0) {
       setError("Silinemedi.");
       return;
     }
+
+    // Kapak resmini sil. Sadece kendi yüklediğini silebiliriz; olmazsa sorun değil.
+    const path = storagePathFromUrl(before?.cover_url ?? null);
+    if (path) await supabase.storage.from("covers").remove([path]);
+
     done();
   }
 
   async function leavePage() {
     if (
       !window.confirm(
-        `"${page.title || "Başlıksız"}" sayfası senin listenden kalkacak. Sayfa diğer kişiler için durur. Devam edilsin mi?`
+        `"${name}" sayfası senin listenden kalkacak. Sayfa diğer kişiler için durur. Devam edilsin mi?`
       )
     )
       return;
@@ -107,7 +133,7 @@ export default function SidebarItem({
     const { data, error: err } = await supabase
       .from("page_members")
       .delete()
-      .eq("page_id", page.id)
+      .eq("page_id", node.id)
       .eq("user_id", userId)
       .select("page_id");
     if (err || !data || data.length === 0) {
@@ -118,58 +144,108 @@ export default function SidebarItem({
   }
 
   const hasMenu = canDelete || canLeave;
-  const active = pathname === `/p/${page.id}`;
+  // Üzerine gelince görünsün (menü açıkken hep görünür).
+  const hoverBtn =
+    "rounded px-1 text-zinc-500 hover:bg-zinc-300 dark:hover:bg-zinc-700 opacity-0 group-hover:opacity-100 focus:opacity-100";
 
   return (
-    <li ref={box} className="group relative">
-      <Link
-        href={`/p/${page.id}`}
-        className={`flex items-center gap-2 rounded-md px-2 py-1.5 pr-8 text-sm hover:bg-zinc-200 dark:hover:bg-zinc-800 ${
-          active ? "bg-zinc-200 dark:bg-zinc-800" : ""
-        }`}
-      >
-        <span className="w-5 shrink-0 text-center">{page.icon ?? "📄"}</span>
-        <span className="min-w-0 flex-1 truncate">
-          {page.title || "Başlıksız"}
-        </span>
-        {hint && <span className="shrink-0 text-xs text-zinc-500">{hint}</span>}
-      </Link>
-
-      {hasMenu && (
-        <button
-          type="button"
-          aria-label="Sayfa işlemleri"
-          onClick={() => setMenuOpen((o) => !o)}
-          className={`absolute top-1/2 right-1 -translate-y-1/2 rounded px-1 text-zinc-500 hover:bg-zinc-300 dark:hover:bg-zinc-700 ${
-            menuOpen ? "" : "opacity-0 group-hover:opacity-100 focus:opacity-100"
+    <li>
+      <div ref={row} className="group relative">
+        <div
+          className={`flex items-center rounded-md hover:bg-zinc-200 dark:hover:bg-zinc-800 ${
+            active ? "bg-zinc-200 dark:bg-zinc-800" : ""
           }`}
+          style={{ paddingLeft: depth * 12 }}
         >
-          ⋯
-        </button>
-      )}
+          {/* Aç/kapat oku (alt sayfası yoksa boşluk bırak, hizalama bozulmasın). */}
+          {hasChildren ? (
+            <button
+              type="button"
+              aria-label={expanded ? "Alt sayfaları kapat" : "Alt sayfaları aç"}
+              onClick={() => setExpanded((e) => !e)}
+              className="w-5 shrink-0 py-1.5 text-xs text-zinc-500"
+            >
+              {expanded ? "▾" : "▸"}
+            </button>
+          ) : (
+            <span className="w-5 shrink-0" />
+          )}
 
-      {menuOpen && (
-        <div className="absolute top-full right-1 z-50 mt-1 w-48 overflow-hidden rounded-lg border border-zinc-200 bg-white text-sm shadow-lg dark:border-zinc-700 dark:bg-zinc-950">
-          {canLeave && (
-            <button
-              type="button"
-              onClick={() => void leavePage()}
-              className="w-full px-3 py-2 text-left hover:bg-zinc-50 dark:hover:bg-zinc-900"
-            >
-              Listemden kaldır
-            </button>
-          )}
-          {canDelete && (
-            <button
-              type="button"
-              onClick={() => void deletePage()}
-              className="w-full px-3 py-2 text-left text-red-600 hover:bg-zinc-50 dark:hover:bg-zinc-900"
-            >
-              {canLeave ? "Sayfayı sil (herkesten)" : "Sayfayı sil"}
-            </button>
-          )}
-          {error && <p className="px-3 py-2 text-xs text-red-600">{error}</p>}
+          <Link
+            href={`/p/${node.id}`}
+            className="flex min-w-0 flex-1 items-center gap-2 py-1.5 pr-14 text-sm"
+          >
+            <span className="w-5 shrink-0 text-center">
+              {node.icon ?? "📄"}
+            </span>
+            <span className="min-w-0 flex-1 truncate">{name}</span>
+            {hint && (
+              <span className="shrink-0 text-xs text-zinc-500">{hint}</span>
+            )}
+          </Link>
         </div>
+
+        <div className="absolute top-1/2 right-1 flex -translate-y-1/2 items-center gap-0.5">
+          {canAdd && (
+            <button
+              type="button"
+              aria-label="Alt sayfa ekle"
+              title="Alt sayfa ekle"
+              disabled={adding}
+              onClick={() =>
+                startAdding(async () => {
+                  setExpanded(true);
+                  await createSubpage(node.id);
+                })
+              }
+              className={hoverBtn}
+            >
+              +
+            </button>
+          )}
+          {hasMenu && (
+            <button
+              type="button"
+              aria-label="Sayfa işlemleri"
+              onClick={() => setMenuOpen((o) => !o)}
+              className={menuOpen ? hoverBtn.replace("opacity-0", "opacity-100") : hoverBtn}
+            >
+              ⋯
+            </button>
+          )}
+        </div>
+
+        {menuOpen && (
+          <div className="absolute top-full right-1 z-50 mt-1 w-52 overflow-hidden rounded-lg border border-zinc-200 bg-white text-sm shadow-lg dark:border-zinc-700 dark:bg-zinc-950">
+            {canLeave && (
+              <button
+                type="button"
+                onClick={() => void leavePage()}
+                className="w-full px-3 py-2 text-left hover:bg-zinc-50 dark:hover:bg-zinc-900"
+              >
+                Listemden kaldır
+              </button>
+            )}
+            {canDelete && (
+              <button
+                type="button"
+                onClick={() => void deletePage()}
+                className="w-full px-3 py-2 text-left text-red-600 hover:bg-zinc-50 dark:hover:bg-zinc-900"
+              >
+                {node.isCreator ? "Sayfayı sil" : "Sayfayı sil (herkesten)"}
+              </button>
+            )}
+            {error && <p className="px-3 py-2 text-xs text-red-600">{error}</p>}
+          </div>
+        )}
+      </div>
+
+      {hasChildren && expanded && (
+        <ul className="flex flex-col">
+          {node.children.map((c) => (
+            <SidebarItem key={c.id} node={c} userId={userId} depth={depth + 1} />
+          ))}
+        </ul>
       )}
     </li>
   );
